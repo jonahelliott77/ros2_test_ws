@@ -18,43 +18,37 @@ class Gs5Node : public rclcpp::Node
     : Node("Gs5_Node")
     {
       scan_in_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
-        "laser_scan", 10,
+        "scan", rclcpp::SensorDataQoS(),
       std::bind(&Gs5Node::scan_to_string, this, std::placeholders::_1));
+
       publisher_ = this->create_publisher<std_msgs::msg::String>(
-        output_topic_, 10,
-      std::bind(&Gs5Node::publish_topic));
-      
-      //   auto topic_callback =
-      //   [this](const sensor_msgs::msg::LaserScan & msg) -> void {
+        output_topic_, 10);
 
-      //     RCLCPP_INFO(this->get_logger(), "I Heard: '%s'", msg.data.c_str());
-
-      //     auto out = std_msgs::msg::String();
-      //     out.data = "Relayed: " + msg.data; 
-      //     this->publisher_->publish(out);
-      //   };
+      timer_callback = this->create_wall_timer(500ms, std::bind(&Gs5Node::publish_topic, this));
     }
   private:
     const std::string output_topic_ = "output_topic";
 
     rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_in_;
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
+    rclcpp::TimerBase::SharedPtr timer_callback;
 
     float range_min_;
     float range_max_;
     std::string string_out;
 
-    std::string scan_to_string(const sensor_msgs::msg::LaserScan & msg) {
+    void scan_to_string(const sensor_msgs::msg::LaserScan & msg) {
       range_min_ = msg.range_min;
       range_max_ = msg.range_max;
 
-      std::string string_out = std::to_string(range_min_) + ", " + (std::to_string(range_max_)) + "\n";
+      string_out = std::to_string(range_min_) + ", " + (std::to_string(range_max_)) + "\n";
     }
 
-    void publish_topic (const std::string msg) {
+    void publish_topic () {
       auto out = std_msgs::msg::String();
-      out.data = "Relayed: " + msg;
+      out.data = "Relayed: " + string_out;
       this->publisher_->publish(out);
+      RCLCPP_INFO(this->get_logger(), "Publishing: '%s'", out.data.c_str());
     }
 };
 
